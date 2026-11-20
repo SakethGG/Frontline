@@ -1132,3 +1132,43 @@ textarea.notes.writer {
 .bin-main b { overflow-wrap: anywhere; }
 .bin-main small { color: var(--muted); font-size: 12px; }
 .bin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Running & Health trackers (Be-Better project) ---------- */
+/* Home panels: the whole panel is a button that opens the tracker full-window */
+.fx-panel { cursor: pointer; transition: transform .08s ease, box-shadow .08s ease; }
+.fx-panel:hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--ink); }
+.fx-panel:active { transform: translate(2px, 2px); box-shadow: var(--shadow-sm); }
+.fx-running { background: color-mix(in srgb, var(--blue) 14%, var(--surface)); }
+.fx-health { background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.fx-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 8px; }
+.fx-hero > div { flex: none; }
+.fx-hero small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+.fx-big { font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.fx-unit { font-size: 15px; font-weight: 700; color: var(--muted); margin-left: 4px; }
+.spark { width: 100%; max-width: 200px; height: 46px; display: block; }
+.spark-hit { fill: transparent; }
+.spark-bar { fill: color-mix(in srgb, var(--ink) 35%, var(--blue)); }
+.spark-bar.now { fill: var(--link); }
+.spark-zero { fill: var(--low); }
+.spark g:hover .spark-bar { opacity: .7; }
+.fx-bar { height: 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.fx-bar > span { display: block; height: 100%; background: var(--accent); }
+.fx-bar.good > span { background: var(--good); }
+.fx-bar.blue > span { background: var(--blue); }
+.fx-bar.over > span { background: var(--accent-2); }
+.fx-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.fx-stats span { border: 2px solid var(--ink); border-radius: 6px; padding: 5px 7px; background: var(--surface); min-width: 0; }
+.fx-stats b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fx-stats small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 6px; background: var(--surface); margin-top: 8px; }
+.fx-tag { flex: none; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); width: 56px; }
+.fx-goals { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.fx-goals li { display: grid; gap: 4px; }
+.fx-goal-title { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 700; }
+.fx-goal-title small { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 520px) { .fx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Full-window tracker: covers everything, including the top bar, with no gaps */
+.app-overlay { position: fixed; inset: 0; z-index: 1000; background: var(--bg); }
+.app-overlay iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
+body.app-open { overflow: hidden; }

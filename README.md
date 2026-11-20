@@ -225,6 +225,18 @@ Every PDF is identified from its arXiv ID or DOI when it has one, so you get the
 
 ---
 
+## 🏃 Running & health trackers
+
+Frontline can also host two personal trackers from the companion **Be-Better** project
+(`~/Projects/Be-Better-Features-for-my-personal-interface`, or wherever `FRONTLINE_BEBETTER_DIR` points):
+
+- **Running:** every run (imported from Strava, Garmin, GPX/TCX or your own CSV, or logged by hand), weekly and monthly volume, personal bests, goals, upcoming competitions with countdowns and predicted finish times, and shoe mileage.
+- **Health:** the food you eat with calories and macros, water, sleep, weight, mood, daily habits and a short daily reflection.
+
+When the project is found, **Home** gets a **Running** panel (this week vs your weekly goal, the last 8 weeks, month and year totals, your next race and your last run) and a **Health today** panel. Click either panel, or **Open tracker ⤢**, and the tracker opens over the whole window. Press **Esc** or **✕ Close** to come back. The trackers keep their data in the Be-Better project's `data/` folder, so the same runs show up whether you open them from Frontline or run Be-Better on its own. If the project isn't there, Frontline works exactly as before.
+
+---
+
 ## Moving to a new computer
 
 There's no account or cloud, so your data travels as one file. Open **⚙ Settings → Your data**:

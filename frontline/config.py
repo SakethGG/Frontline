@@ -24,6 +24,9 @@ def _float(name: str, default: float) -> float:
 DB_PATH = Path(os.getenv("FRONTLINE_DB") or ROOT / "data" / "frontline.db")
 STATIC_DIR = ROOT / "static"
 
+# Personal Running + Health trackers (the Be-Better project), mounted at /running and /health when present
+BEBETTER_DIR = Path(os.getenv("FRONTLINE_BEBETTER_DIR") or ROOT.parent / "Be-Better-Features-for-my-personal-interface").expanduser()
+
 # Which AI writes summaries: "claude", "openai", or "auto" (OpenAI if only its key is set)
 LLM_PROVIDER = (os.getenv("FRONTLINE_LLM") or "auto").strip().lower()
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY") or ""
