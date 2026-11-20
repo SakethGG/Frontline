@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/style.css?v=29">
+  <link rel="stylesheet" href="/static/style.css?v=30">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 </head>
@@ -84,6 +84,8 @@
     </div>
     <div class="home-grid" id="homeGrid"></div>
   </main>
+  <!-- Running & Health trackers (Be-Better): right-hand sidebar on Home, filled by home.js; hidden by CSS while empty -->
+  <aside class="trackers-side" aria-label="Running and health" data-for="home" hidden><div id="trackSlot"></div></aside>
 
   <!-- Library: PDFs in the user's folder -->
   <main class="page" data-section="library" hidden>
@@ -591,7 +593,7 @@
   <script src="/static/quest.js?v=3"></script>
   <script src="/static/pomodoro.js?v=2"></script>
   <script src="/static/features.js?v=1"></script>
-  <script src="/static/home.js?v=8"></script>
+  <script src="/static/home.js?v=9"></script>
   <script src="/static/library.js?v=5"></script>
   <script src="/static/conferences.js?v=2"></script>
   <script src="/static/bin.js?v=2"></script>

@@ -38,8 +38,8 @@
       </section>`;
 
     $("#pomoSlot").innerHTML = Pomo.html(open);
+    $("#trackSlot").innerHTML = (run ? runningPanel(run) : "") + (health ? healthPanel(health) : "");
     $("#homeGrid").innerHTML = [
-      run ? runningPanel(run) : "",
       panel("Next deadlines", ["deadlines", "All deadlines"], deadlines.length
         ? `<ol class="timeline compact">${deadlines.map((d) => {
             const cd = countdown(d.at);
@@ -76,8 +76,6 @@
               <span><b>${esc(i.title)}</b><small>${esc((i.body || "").replace(/[#*_>`-]/g, "").slice(0, 110))}</small></span></li>`).join("")}</ul>`
         : `<p class="hint">Your ideas, proposals and roadmaps live here.</p>`) +
         `<form class="mini-add" data-add="idea"><input placeholder="Capture an idea… (Enter)" aria-label="Quick idea"></form>`),
-
-      health ? healthPanel(health) : "",
     ].join("");
     pack();
   };
@@ -198,7 +196,12 @@
       const i = e.target.closest("[data-idea]");
       if (i) { showSection("ideas"); return Sections.ideas.open(+i.dataset.idea); }
     };
-    grid.addEventListener("keydown", (e) => {  // the tracker panels are focusable buttons
+    const slot = $("#trackSlot");  // the tracker panels live in the right-hand sidebar
+    slot.onclick = (e) => {
+      const app = e.target.closest("[data-app]");
+      if (app) { e.preventDefault(); Features.open(app.dataset.app); }
+    };
+    slot.addEventListener("keydown", (e) => {  // the tracker panels are focusable buttons
       const app = e.target.matches?.(".fx-panel") && e.target.dataset.app;
       if (app && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); Features.open(app); }
     });

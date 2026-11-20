@@ -1168,6 +1168,28 @@ textarea.notes.writer {
 .fx-goal-title small { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 520px) { .fx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* The tracker panels sit in a right-hand sidebar on Home, mirroring the focus timer on the left */
+.trackers-side { grid-column: 3; grid-row: 1; justify-self: end; width: 100%; min-width: 0; }
+.trackers-side:not(:has(.fx-panel)) { display: none; }  /* trackers not installed */
+#trackSlot { display: flex; flex-direction: column; gap: 20px; }
+@media (min-width: 1241px) {
+  /* a little more room on the right while the trackers are there */
+  .layout:has(> .trackers-side:not([hidden]) .fx-panel) { grid-template-columns: minmax(240px, 1fr) minmax(0, 1280px) minmax(300px, 1fr); }
+  .trackers-side {
+    max-width: 360px; position: sticky; top: 92px; margin-top: 22px;
+    max-height: calc(100vh / var(--zoom, 1) - 114px); overflow-y: auto; scrollbar-width: thin;
+    padding: 0 8px 8px 0;  /* room for the hard shadows inside the scroll box */
+  }
+  .trackers-side .fx-hero { flex-direction: column; align-items: stretch; gap: 8px; }
+  .trackers-side .spark { max-width: none; }
+  .trackers-side .fx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* narrow windows: one column, so the trackers follow the Home grid */
+@media (max-width: 1240px) {
+  .layout > .trackers-side { grid-column: 1; grid-row: auto; margin: 0 0 40px; }
+  #trackSlot { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); align-items: start; }
+}
+
 /* Full-window tracker: covers everything, including the top bar, with no gaps */
 .app-overlay { position: fixed; inset: 0; z-index: 1000; background: var(--bg); }
 .app-overlay iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
