@@ -14,6 +14,7 @@
       get("/api/papers?unread=true&min_relevance=5&sort=relevance&limit=4", { items: [], total: 0 }),
       get("/api/library", []), get("/api/ideas", []),
       get("/api/running/summary", null), get("/api/health/summary", null),  // Be-Better trackers, if installed
+      Quest.load(),
     ]);
     H.tasks = tasks;
     if (state.section !== "home") return;

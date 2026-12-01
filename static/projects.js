@@ -9,11 +9,13 @@
   };
   Sections.projects = P;
   const COLORS = ["#ff8b7b", "#fff27a", "#8fe3a4", "#7cc4ff", "#c9a7ff", "#ffb86b", "#5ee6d0", "#f78fb3"];
+  const DONE_DAYS = 15;  // as in planner.py: completed missions are deleted this long after completion
   const COLS = [["todo", "Missions"], ["doing", "In action"], ["done", "Completed"]];
 
   P.show = async () => {
     [P.projects, P.tasks, P.conferences, P.ideas] = await Promise.all([
       api("/api/projects"), api("/api/tasks"), api("/api/conferences").catch(() => []), api("/api/ideas").catch(() => []),
+      Quest.load(),
     ]);
     if (typeof P.sel === "number" && !P.projects.some((p) => p.id === P.sel)) P.sel = "all";
     render();
@@ -33,7 +35,7 @@
   const confTitle = (c) => `${c.name}${c.year && !String(c.name).includes(c.year) ? ` ${c.year}` : ""}`;
 
   async function reload() {
-    [P.projects, P.tasks] = await Promise.all([api("/api/projects"), api("/api/tasks")]);
+    [P.projects, P.tasks] = await Promise.all([api("/api/projects"), api("/api/tasks"), Quest.load()]);
     render();
   }
 
@@ -71,6 +73,8 @@
   function renderStreak(tasks) {
     const perDay = {};
     for (const t of tasks) if (t.status === "done" && t.done_at) { const d = localDay(t.done_at); perDay[d] = (perDay[d] || 0) + 1; }
+    // plus deleted completed tasks, kept by the server as per-day totals (project_id 0 = Inbox)
+    for (const h of Quest.history()) if (inScope({ project_id: h.project_id || null })) perDay[h.day] = (perDay[h.day] || 0) + h.done;
     const today = todayISO();
     const dow = new Date(today + "T12:00:00Z").getUTCDay();          // 0 = Sunday
     const start = shiftDay(today, -(52 * 7 + dow));                  // Sunday 52 weeks back → 53 columns
@@ -243,7 +247,7 @@
       const hidden = k === "done" && !P.showAllDone ? Math.max(0, col.length - 8) : 0;
       if (hidden) col = col.slice(0, 8);
       return `<section class="board-col" data-drop-status="${k}">
-        <h3>${label} <span class="badge">${xs.filter((t) => t.status === k).length || ""}</span></h3>
+        <h3 ${k === "done" ? `title="Completed missions are deleted ${DONE_DAYS} days after you finish them; their XP is kept"` : ""}>${label} <span class="badge">${col.length + hidden || ""}</span></h3>
         <div class="board-cards">${col.map((t) => taskCard(t, showProject)).join("") ||
           `<p class="hint col-empty">${k === "todo" ? "No missions queued. Add one above." : k === "doing" ? "Drag a mission here when you start it." : "Completed missions land here. Go earn some XP!"}</p>`}
           ${hidden ? `<button class="text-btn" data-show-done>Show ${hidden} more</button>` : ""}</div>

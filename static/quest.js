@@ -1,5 +1,6 @@
 // Quest: turns the to-do list into missions. XP, levels, a daily goal, a streak and badges are all
-// derived from the tasks themselves (status, priority, due, done_at), so there's nothing extra to store.
+// derived from the tasks themselves (status, priority, due, done_at), plus per-day totals the server keeps
+// for completed tasks it has since deleted (/api/tasks/history), so old work still counts.
 const Quest = (() => {
   const XP = { 0: 10, 1: 20, 2: 40 };     // by priority: low / normal / high
   const ON_TIME = 10;                      // finished on or before its due date
@@ -33,6 +34,13 @@ const Quest = (() => {
   const shiftDay = (day, n) => new Date(new Date(day + "T12:00:00Z").getTime() + n * 864e5).toISOString().slice(0, 10);
   const goal = () => pref("quest.goal") || 3;
 
+  // [{day, project_id, done, xp, bosses, on_time}], refreshed by load() whenever the tasks are fetched
+  let history = [];
+  async function load() {
+    history = await api("/api/tasks/history").catch(() => history);
+    return history;
+  }
+
   // XP a single mission is worth (the on-time bonus counts if it isn't overdue yet)
   function reward(t) {
     const day = t.status === "done" && t.done_at ? localDay(t.done_at) : todayISO();
@@ -45,7 +53,11 @@ const Quest = (() => {
   function stats(tasks) {
     const done = tasks.filter((t) => t.status === "done" && t.done_at);
     const perDay = {};
-    let xp = 0, bosses = 0, onTime = 0;
+    let xp = 0, bosses = 0, onTime = 0, count = done.length;
+    for (const h of history) {
+      perDay[h.day] = (perDay[h.day] || 0) + h.done;
+      xp += h.xp; bosses += h.bosses; onTime += h.on_time; count += h.done;
+    }
     for (const t of done) {
       const day = localDay(t.done_at);
       perDay[day] = (perDay[day] || 0) + 1;
@@ -71,7 +83,7 @@ const Quest = (() => {
     while (rest >= levelCost(level)) { rest -= levelCost(level); level++; }
     const s = {
       xp, level, into: rest, need: levelCost(level), rank: RANKS[Math.min(RANKS.length - 1, level - 1)][0], rankAbbr: RANKS[Math.min(RANKS.length - 1, level - 1)][1],
-      done: done.length, bosses, onTime, today: perDay[today] || 0, goal: g, streak, bestStreak,
+      done: count, bosses, onTime, today: perDay[today] || 0, goal: g, streak, bestStreak,
       bestDay: Math.max(0, ...Object.values(perDay)), litToday: !!perDay[today],
     };
     s.badges = BADGES.filter((b) => s[b.stat] >= b.target).map((b) => b.key);
@@ -189,5 +201,5 @@ const Quest = (() => {
   // Where an element is on screen, for anchoring the burst before it gets re-rendered
   const spot = (el) => { const r = el?.getBoundingClientRect(); return r ? { x: r.left + Math.min(r.width / 2, 40), y: r.top + r.height / 2 } : null; };
 
-  return { stats, hud, chip, reward, celebrate, spot, adjustGoal };
+  return { load, history: () => history, stats, hud, chip, reward, celebrate, spot, adjustGoal };
 })();

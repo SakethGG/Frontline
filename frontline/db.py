@@ -150,6 +150,18 @@ CREATE TABLE IF NOT EXISTS tasks (
     done_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
+-- Totals for completed tasks that have been deleted, one row per local day and project (0 = Inbox), so XP,
+-- badges and the activity map survive the clean-up. xp is the per-task reward only; the daily-goal bonus is
+-- recomputed in the browser from `done`.
+CREATE TABLE IF NOT EXISTS task_history (
+    day TEXT NOT NULL,
+    project_id INTEGER NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0,
+    xp INTEGER NOT NULL DEFAULT 0,
+    bosses INTEGER NOT NULL DEFAULT 0,
+    on_time INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, project_id)
+);
 -- Personal deadlines (thesis draft, grant, visa…): `at` is a UTC instant like conference deadlines.
 CREATE TABLE IF NOT EXISTS deadlines (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -580,6 +592,24 @@ def update_record(table: str, rid: int, d: dict) -> dict | None:
                   (*d.values(), rid))
         c.commit()
     return get_record(table, rid)
+
+
+def task_history() -> list[dict]:
+    with _lock:
+        return [dict(r) for r in conn().execute("SELECT * FROM task_history ORDER BY day")]
+
+
+def archive_tasks(rows: list[dict], task_ids: list[int]) -> None:
+    """Add per-day totals to task_history and delete the tasks they came from, in one transaction."""
+    with _lock:
+        c = conn()
+        with c:
+            c.executemany(
+                """INSERT INTO task_history (day, project_id, done, xp, bosses, on_time)
+                   VALUES (:day, :project_id, :done, :xp, :bosses, :on_time)
+                   ON CONFLICT(day, project_id) DO UPDATE SET done = done + excluded.done, xp = xp + excluded.xp,
+                       bosses = bosses + excluded.bosses, on_time = on_time + excluded.on_time""", rows)
+            c.executemany("DELETE FROM tasks WHERE id = ?", [(i,) for i in task_ids])
 
 
 def delete_record(table: str, rid: int) -> None:

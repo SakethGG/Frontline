@@ -17,15 +17,55 @@ PROJECT_COLORS = ["#ff8b7b", "#fff27a", "#8fe3a4", "#7cc4ff", "#c9a7ff", "#ffb86
 
 
 BIN_DAYS = 30  # completed ideas, blog posts and projects wait this long in the bin, then are deleted for good
+DONE_DAYS = 15  # completed tasks are deleted this long after completion; their XP lives on in task_history
 LIVE = "binned_at = ''"
+# Mission rewards, as in quest.js: XP by priority (low / normal / high) plus a bonus for finishing by the due date
+TASK_XP = {0: 10, 1: 20, 2: 40}
+ON_TIME_XP = 10
+
+
+def _tally(tasks: list[dict]) -> list[dict]:
+    """Per (local day, project) totals of completed tasks, matching Quest.stats in quest.js. The app runs on
+    the user's own machine, so the server's local day is the browser's local day."""
+    out: dict[tuple, dict] = {}
+    for t in tasks:
+        day = datetime.fromisoformat(t["done_at"]).astimezone().date().isoformat()
+        pid = t["project_id"] or 0
+        r = out.setdefault((day, pid), {"day": day, "project_id": pid, "done": 0, "xp": 0, "bosses": 0, "on_time": 0})
+        on_time = bool(t["due"]) and day <= t["due"]
+        r["done"] += 1
+        r["xp"] += TASK_XP.get(t["priority"], TASK_XP[1]) + (ON_TIME_XP if on_time else 0)
+        r["bosses"] += t["priority"] == 2
+        r["on_time"] += on_time
+    return list(out.values())
+
+
+def _archive(where: str, args: tuple = ()) -> None:
+    """Fold the completed tasks matching `where` into task_history, then delete them."""
+    done = db.list_records("tasks", where=f"status = 'done' AND done_at IS NOT NULL AND ({where})", args=args)
+    if done:
+        db.archive_tasks(_tally(done), [t["id"] for t in done])
+
+
+def purge_done_tasks() -> None:
+    """Delete completed tasks older than DONE_DAYS, keeping their totals."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=DONE_DAYS)).isoformat(timespec="seconds")
+    _archive("done_at < ?", (cutoff,))
+
+
+def _delete_project(pid: int) -> None:
+    """Delete a project for good. Its completed tasks are kept as totals; the rest go with it (ON DELETE CASCADE)."""
+    _archive("project_id = ?", (pid,))
+    db.delete_record("projects", pid)
 
 
 def purge_bin() -> None:
     """Delete for good whatever has sat in the bin longer than BIN_DAYS (a project takes its tasks with it)."""
     cutoff = (datetime.now(timezone.utc) - timedelta(days=BIN_DAYS)).isoformat(timespec="seconds")
-    for table in ("ideas", "projects"):
-        for r in db.list_records(table, where="binned_at != '' AND binned_at < ?", args=(cutoff,)):
-            db.delete_record(table, r["id"])
+    for r in db.list_records("ideas", where="binned_at != '' AND binned_at < ?", args=(cutoff,)):
+        db.delete_record("ideas", r["id"])
+    for r in db.list_records("projects", where="binned_at != '' AND binned_at < ?", args=(cutoff,)):
+        _delete_project(r["id"])
 
 
 def _get(table: str, rid: int) -> dict:
@@ -244,9 +284,10 @@ def bin_items():
 
 @router.delete("/bin")
 def empty_bin():
-    for table in ("ideas", "projects"):
-        for r in db.list_records(table, where="binned_at != ''"):
-            db.delete_record(table, r["id"])
+    for r in db.list_records("ideas", where="binned_at != ''"):
+        db.delete_record("ideas", r["id"])
+    for r in db.list_records("projects", where="binned_at != ''"):
+        _delete_project(r["id"])
     return {"ok": True}
 
 
@@ -255,7 +296,7 @@ def delete_project(pid: int, forever: bool = False):
     """Deleting moves a project (and so its tasks) to the bin; ?forever=1 deletes it for good."""
     if not forever:
         return _to_bin("projects", pid, "deleted")
-    db.delete_record("projects", pid)  # its tasks go with it (ON DELETE CASCADE)
+    _delete_project(pid)
     return {"ok": True}
 
 
@@ -278,7 +319,17 @@ def _live_tasks(order: str = "id") -> list[dict]:
 
 @router.get("/tasks")
 def tasks():
+    purge_done_tasks()
     return _live_tasks(order="priority DESC, CASE WHEN due = '' THEN 1 ELSE 0 END, due, id")
+
+
+@router.get("/tasks/history")
+def task_history():
+    """XP and activity totals for completed tasks no longer on the board: deleted ones (stored totals) plus
+    those whose project sits in the bin (tallied live, since the project can still be restored)."""
+    binned = db.list_records("tasks", where="status = 'done' AND done_at IS NOT NULL AND project_id IN "
+                                            "(SELECT id FROM projects WHERE binned_at != '')")
+    return db.task_history() + _tally(binned)
 
 
 @router.post("/tasks")

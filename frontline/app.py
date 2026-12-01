@@ -23,6 +23,7 @@ log = logging.getLogger("frontline.app")
 async def lifespan(app: FastAPI):
     db.init()
     planner.purge_bin()  # completed items older than 30 days are deleted for good
+    planner.purge_done_tasks()  # completed tasks older than 15 days are deleted, keeping their XP totals
     asyncio.create_task(_refresh_researcher_areas())
     asyncio.create_task(summarizer.probe())
     asyncio.create_task(conferences.refresh_if_stale())
