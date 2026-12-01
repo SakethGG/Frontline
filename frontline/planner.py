@@ -54,8 +54,12 @@ def purge_done_tasks() -> None:
 
 
 def _delete_project(pid: int) -> None:
-    """Delete a project for good. Its completed tasks are kept as totals; the rest go with it (ON DELETE CASCADE)."""
+    """Delete a project for good. Its completed tasks are kept as totals; the rest go with it (ON DELETE CASCADE).
+    A completed project is also counted in the "projects_completed_deleted" setting, so the tally survives."""
+    p = db.get_record("projects", pid)
     _archive("project_id = ?", (pid,))
+    if p and (p["bin_reason"] == "completed" or p["status"] == "done"):
+        db.set_setting("projects_completed_deleted", db.get_setting("projects_completed_deleted", 0) + 1)
     db.delete_record("projects", pid)
 
 
@@ -233,6 +237,13 @@ def projects():
         c[t["status"]] = c.get(t["status"], 0) + 1
     order = "CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END, created_at"
     return [{**p, "counts": counts.get(p["id"], {})} for p in db.list_records("projects", where=LIVE, order=order)]
+
+
+@router.get("/projects/completed")
+def projects_completed():
+    """How many projects have ever been completed: done ones still around (live or in the bin) plus deleted ones."""
+    here = db.list_records("projects", where="bin_reason = 'completed' OR status = 'done'")
+    return {"count": len(here) + db.get_setting("projects_completed_deleted", 0)}
 
 
 @router.post("/projects")

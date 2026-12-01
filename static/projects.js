@@ -3,7 +3,7 @@
 (() => {
   const P = {
     placeholder: "Search tasks…",
-    projects: [], tasks: [], conferences: [], ideas: [], q: "",
+    projects: [], tasks: [], conferences: [], ideas: [], q: "", projectsDone: 0,
     sel: pref("proj.sel") ?? "all",  // "all" | "inbox" | project id
     view: "todo", showAllDone: false, editTask: null, editProject: null,
   };
@@ -15,7 +15,7 @@
   P.show = async () => {
     [P.projects, P.tasks, P.conferences, P.ideas] = await Promise.all([
       api("/api/projects"), api("/api/tasks"), api("/api/conferences").catch(() => []), api("/api/ideas").catch(() => []),
-      Quest.load(),
+      Quest.load(), loadProjectsDone(),
     ]);
     if (typeof P.sel === "number" && !P.projects.some((p) => p.id === P.sel)) P.sel = "all";
     render();
@@ -34,8 +34,11 @@
   const openCount = (xs) => xs.filter((t) => t.status === "todo" || t.status === "doing").length;
   const confTitle = (c) => `${c.name}${c.year && !String(c.name).includes(c.year) ? ` ${c.year}` : ""}`;
 
+  // every project ever completed, including ones the bin has since deleted
+  const loadProjectsDone = async () => { P.projectsDone = (await api("/api/projects/completed").catch(() => ({ count: P.projectsDone }))).count; };
+
   async function reload() {
-    [P.projects, P.tasks] = await Promise.all([api("/api/projects"), api("/api/tasks"), Quest.load()]);
+    [P.projects, P.tasks] = await Promise.all([api("/api/projects"), api("/api/tasks"), Quest.load(), loadProjectsDone()]);
     render();
   }
 
@@ -136,7 +139,7 @@
     if (!p) {
       const open = openCount(P.tasks.filter(inScope));
       head.innerHTML = `<div><h1>${P.sel === "inbox" ? "Inbox" : "All tasks"}</h1>
-        <p class="sub">${P.sel === "inbox" ? "Tasks that don't belong to a project yet." : `${plural(open, "open task")} across ${plural(P.projects.filter((x) => x.status === "active").length, "active project")}.`}</p></div>
+        <p class="sub">${P.sel === "inbox" ? "Tasks that don't belong to a project yet." : `${plural(open, "open task")} across ${plural(P.projects.filter((x) => x.status === "active").length, "active project")} · ${plural(Quest.stats(P.tasks).done, "task")} and ${plural(P.projectsDone, "project")} completed so far.`}</p></div>
         <div class="head-actions"><button class="primary-btn" id="projNewHead">+ New project</button></div>`;
       return;
     }
