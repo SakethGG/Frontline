@@ -392,6 +392,7 @@ kbd {
 .md h3 { font-size: 14px; font-weight: 800; margin: 14px 0 4px; }
 .md p, .md ul, .md ol { margin: 4px 0 8px; }
 .md ul, .md ol { padding-left: 20px; }
+.md .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .md code { background: var(--surface-2); border: 1.5px solid var(--ink); padding: 0 5px; border-radius: 4px; font-size: 12.5px; }
 .loading { color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .loading::before { content: "⟳"; animation: spin 1s linear infinite; display: inline-block; }
