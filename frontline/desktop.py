@@ -117,6 +117,39 @@ def _pick_port(preferred: int = 8000) -> int:
     raise RuntimeError("no free port")
 
 
+def _assistant_window(port: int):
+    """The reading assistant's window: always on top, at the right edge of the screen, beside the PDF.
+    One window, reused for each new passage; called from the API thread (pywebview marshals it)."""
+    import webview
+
+    state = {"win": None}
+
+    def show(path: str) -> bool:
+        url = f"http://127.0.0.1:{port}{path}"
+        win = state["win"]
+        if win is not None:
+            try:
+                win.load_url(url)
+                win.restore()
+                win.show()
+                return True
+            except Exception:
+                state["win"] = None
+        screen = webview.screens[0] if webview.screens else None
+        width = 480
+        height = min(780, screen.height - 120) if screen else 720
+        x = screen.width - width - 20 if screen else None
+        win = webview.create_window(
+            "Reading assistant", url, width=width, height=height, x=x, y=60 if screen else None,
+            min_size=(340, 400), on_top=True, background_color="#e9e9e5", text_select=True,
+        )
+        win.events.closed += lambda: state.update(win=None)
+        state["win"] = win
+        return True
+
+    return show
+
+
 def run() -> None:
     _redirect_output()
     lock = _single_instance()
@@ -136,6 +169,7 @@ def run() -> None:
     import uvicorn
     import webview
 
+    from frontline import assistant
     from frontline.app import app
 
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None))
@@ -148,6 +182,10 @@ def run() -> None:
     if not server.started:
         _message_box(f"Frontline couldn't start its server.\nSee {DATA / 'frontline.log'} for details.")
         return
+
+    # the reading assistant's Quick Action finds the app through this file (see quick_action.py)
+    (DATA / ".port").write_text(str(port))
+    assistant.show_window = _assistant_window(port)
 
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True  # paper/PDF links open in your browser
     webview.settings["ALLOW_DOWNLOADS"] = True                 # "Export as Markdown"
@@ -163,6 +201,7 @@ def run() -> None:
         private_mode=False, storage_path=str(DATA / "webview"),
     )
 
+    (DATA / ".port").unlink(missing_ok=True)
     server.should_exit = True
     thread.join(timeout=5)
     lock.close()

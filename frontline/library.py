@@ -22,7 +22,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import config, db, sources
+from . import annotations, config, db, sources
 from .summarizer import API_ERRORS, explain, keyword_tags, summarizer
 
 log = logging.getLogger("frontline.library")
@@ -233,6 +233,7 @@ class LibraryManager:
                 self.state["error"] = str(e)
             finally:
                 self.state.update(running=False, phase="done", finished_at=db.now_iso())
+        start_annotations()  # new or replaced files may carry highlights and notes
 
     async def _scan(self, retag: bool) -> None:
         base = root()
@@ -330,9 +331,42 @@ class LibraryManager:
 manager = LibraryManager()
 
 
+# ---------------------------------------------------------------- highlights & notes from your PDF app
+
+_annots_task: asyncio.Task | None = None
+
+
+async def _refresh_annotations() -> int:
+    """Re-read highlights and notes from every PDF saved since the last look; how many changed."""
+    base = root()
+    if not base or not base.is_dir():
+        return 0
+    changed = 0
+    for r in db.list_records("library", "missing = 0"):
+        path = base / r["rel_path"]
+        try:
+            sig = await asyncio.to_thread(annotations.signature, path)
+        except OSError:
+            continue
+        if sig == r["annots_sig"]:
+            continue
+        items = await asyncio.to_thread(annotations.read, path)
+        changed += items != r["annots"]
+        db.update_record("library", r["id"], {"annots": items, "annots_sig": sig})
+    return changed
+
+
+def start_annotations() -> asyncio.Task:
+    global _annots_task
+    if _annots_task is None or _annots_task.done():
+        _annots_task = asyncio.create_task(_refresh_annotations())
+    return _annots_task
+
+
 def _public(r: dict) -> dict:
     r = dict(r)
     r.pop("excerpt", None)
+    r.pop("annots_sig", None)
     r["has_deep_dive"] = bool(r.pop("deep_dive", ""))
     r["collection"] = r["rel_path"].rsplit("/", 1)[0] if "/" in r["rel_path"] else ""
     r["filename"] = r["rel_path"].rsplit("/", 1)[-1]
@@ -364,6 +398,19 @@ def meta():
         "suggestions": [] if ok else drive_suggestions(),
         "scan": manager.state, "ai": summarizer.enabled,
     }
+
+
+@router.post("/annotations/refresh")
+async def refresh_annotations():
+    """Pick up highlights and notes saved in Preview (or any PDF app) since the last look. The first
+    pass reads every PDF, which can take a few minutes: then this answers {running: true} and the
+    page asks again."""
+    task = start_annotations()
+    try:
+        changed = await asyncio.wait_for(asyncio.shield(task), timeout=8)
+    except TimeoutError:
+        return {"running": True, "changed": 0}
+    return {"running": False, "changed": changed}
 
 
 class LibrarySettings(BaseModel):

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/style.css?v=31">
+  <link rel="stylesheet" href="/static/style.css?v=32">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
@@ -121,6 +121,12 @@
     </div>
     <div class="dropzone" id="libDrop" hidden><div>Drop PDFs to add them to your library</div></div>
   </main>
+  <!-- Highlights and notes made in Preview (or any PDF app), read back out of the library PDFs -->
+  <aside class="people lib-notes" aria-label="Highlights and notes" data-for="library" hidden>
+    <h2 class="people-title">Notes <span class="hint inline" id="libAnnotsCount"></span>
+      <button class="text-btn" id="libAnnotsMode" title="Show only lines you wrote a note on, or every highlight"></button></h2>
+    <div class="people-list" id="libAnnots"></div>
+  </aside>
 
   <!-- Deadlines: personal ones plus conferences & workshops, on one timeline -->
   <main class="page" data-section="deadlines" hidden>
@@ -591,12 +597,13 @@
   </div>
 
   <div class="toast" id="toast" hidden></div>
-  <script src="/static/app.js?v=8"></script>
+  <script src="/static/md.js?v=1"></script>
+  <script src="/static/app.js?v=9"></script>
   <script src="/static/quest.js?v=3"></script>
   <script src="/static/pomodoro.js?v=2"></script>
   <script src="/static/features.js?v=1"></script>
   <script src="/static/home.js?v=9"></script>
-  <script src="/static/library.js?v=5"></script>
+  <script src="/static/library.js?v=6"></script>
   <script src="/static/conferences.js?v=2"></script>
   <script src="/static/bin.js?v=2"></script>
   <script src="/static/ideas.js?v=6"></script>

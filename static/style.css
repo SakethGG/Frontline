@@ -482,6 +482,9 @@ kbd {
   .person-row { width: auto; max-width: 260px; }
   .people-empty { align-self: center; white-space: nowrap; }
   .layout > .people.proj-notes { grid-column: 1; margin-top: 0; margin-bottom: 40px; }
+  .layout > .people.lib-notes { grid-column: 1; margin-top: 0; margin-bottom: 40px; }
+  .lib-notes .people-list { flex-direction: column; overflow: visible; }
+  .lib-notes .annot { max-width: none; }
   .proj-notes .people-list { flex-direction: column; overflow: visible; }
   .layout > .proj-notes .qnotes { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 }
@@ -614,7 +617,7 @@ button.chip.static { cursor: pointer; }
 .person-row.coll { padding: 6px 8px 6px calc(8px + var(--depth, 0) * 12px); gap: 7px; font-size: 13px; }
 /* collection names run long, so give the library sidebar more room than the others */
 @media (min-width: 1241px) {
-  .layout:has(> aside[data-for="library"]:not([hidden])) { grid-template-columns: minmax(300px, 1fr) minmax(0, 1280px) minmax(240px, 1fr); }
+  .layout:has(> aside[data-for="library"]:not([hidden])) { grid-template-columns: minmax(300px, 1fr) minmax(0, 1280px) minmax(280px, 1fr); }
   .people[data-for="library"] { max-width: 340px; }
 }
 /* tint top-level and nested collections differently so the tree reads at a glance */
@@ -831,6 +834,24 @@ fieldset.deadlines legend { font-weight: 700; font-size: 13px; padding: 0 6px; }
 .people.proj-notes { grid-column: 3; justify-self: end; }
 .proj-notes .people-title { display: flex; align-items: center; gap: 8px; }
 .proj-notes .qnotes { grid-template-columns: minmax(0, 1fr); }
+/* library: highlights and notes from the PDF app, right-hand sidebar */
+.people.lib-notes { grid-column: 3; justify-self: end; max-width: 340px; }
+.lib-notes .people-title { display: flex; align-items: center; gap: 8px; }
+.lib-notes .people-title .text-btn { margin-left: auto; font-size: 11px; text-transform: none; letter-spacing: 0; }
+.annot-paper { font-size: 12px; font-weight: 800; margin: 4px 2px -2px; text-align: left; color: var(--text); text-decoration: none; line-height: 1.3; }
+.annot-paper:hover { text-decoration: underline; }
+.annot {
+  display: block; width: 100%; text-align: left; cursor: pointer; padding: 7px 9px; font: inherit; color: var(--text);
+  border: 2px solid var(--ink); border-radius: 6px; background: var(--surface); box-shadow: var(--shadow-sm);
+}
+.annot:hover { background: var(--surface-2); }
+.annot blockquote { margin: 0; padding-left: 8px; border-left: 4px solid #ffd84d; font-size: 12.5px; line-height: 1.45; }
+.annot.note-only blockquote { border-left-color: var(--muted); }
+.annot .annot-note { margin: 5px 0 0; font-size: 13px; font-weight: 600; line-height: 1.45; white-space: pre-wrap; }
+.annot .annot-note::before { content: "✎ "; opacity: .6; }
+.annot .annot-pg { float: right; margin-left: 6px; font-size: 10.5px; font-weight: 800; color: var(--muted); }
+.lib-notes .people-empty { font-size: 12.5px; line-height: 1.5; color: var(--muted); padding: 2px 4px; }
+.drawer-annots { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
 .task-add { display: flex; gap: 8px; flex: 1 1 520px; justify-content: flex-end; flex-wrap: wrap; }
 .task-add input#taskTitle { flex: 1 1 220px; width: auto; }
 .task-add input[type=date] { width: auto; flex: none; }
@@ -1195,3 +1216,31 @@ textarea.notes.writer {
 .app-overlay { position: fixed; inset: 0; z-index: 1000; background: var(--bg); }
 .app-overlay iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
 body.app-open { overflow: hidden; }
+
+/* ---------- reading assistant window (assist.html, opened from Preview by the Quick Action) ---------- */
+body.ra { display: flex; flex-direction: column; height: 100vh; margin: 0; overflow: hidden; background: var(--bg); }
+.ra-top {
+  flex: none; display: flex; align-items: baseline; gap: 10px; padding: 10px 16px;
+  background: var(--surface); border-bottom: var(--bw) solid var(--ink);
+}
+.ra-brand { font-weight: 800; font-size: 14px; }
+.ra-model { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 600; }
+.ra-main { flex: 1; overflow-y: auto; padding: 14px 16px 24px; scrollbar-width: thin; }
+.ra-paper { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; line-height: 1.35; }
+.ra-quote {
+  margin: 0 0 12px; padding: 8px 12px; font-size: 13px; line-height: 1.5; background: var(--surface);
+  border: 2px solid var(--ink); border-left: 6px solid #ffd84d; border-radius: 6px; box-shadow: var(--shadow-sm);
+}
+.ra-quote.long:not(.open) { max-height: 7.5em; overflow: hidden; cursor: pointer; mask-image: linear-gradient(#000 60%, transparent); }
+.ra-quote.long.open { cursor: pointer; }
+.ra-modes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.ra-modes .chip { font-size: 12px; }
+.ra-chat { display: flex; flex-direction: column; gap: 14px; }
+.ra-turn { scroll-margin-top: 10px; }
+.ra-q { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; background: var(--ink); color: var(--surface); padding: 2px 8px; border-radius: 3px; margin-bottom: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ra-a { background: var(--surface); border: 2px solid var(--ink); border-radius: 8px; padding: 10px 14px; box-shadow: var(--shadow-sm); font-size: 14px; line-height: 1.55; overflow-x: auto; }
+.ra-a > :first-child { margin-top: 0; }
+.ra-a > :last-child { margin-bottom: 0; }
+.ra-acts { display: flex; gap: 12px; margin-top: 4px; font-size: 12px; }
+.ra-ask { flex: none; display: flex; gap: 8px; padding: 10px 16px; background: var(--surface); border-top: var(--bw) solid var(--ink); }
+.ra-ask input { flex: 1; min-width: 0; }

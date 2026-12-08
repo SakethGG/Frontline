@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reading assistant · Frontline</title>
+  <link rel="icon" type="image/png" href="/static/frontline.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/static/style.css?v=32">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+</head>
+<!-- Opened by the "Explain with Frontline" Quick Action: one highlighted passage, explained by the AI. -->
+<body class="ra">
+  <header class="ra-top">
+    <span class="ra-brand">✦ Reading assistant</span>
+    <small class="ra-model" id="raModel"></small>
+  </header>
+  <main class="ra-main" id="raMain">
+    <div class="ra-paper" id="raPaper"></div>
+    <blockquote class="ra-quote" id="raQuote"></blockquote>
+    <div class="ra-modes" id="raModes"></div>
+    <div class="ra-chat" id="raChat"></div>
+  </main>
+  <form class="ra-ask" id="raAsk">
+    <input id="raInput" placeholder="Ask a follow-up about this passage…" autocomplete="off" aria-label="Follow-up question">
+    <button class="primary-btn" type="submit">Ask</button>
+  </form>
+  <script src="/static/md.js?v=1"></script>
+  <script src="/static/assist.js?v=1"></script>
+</body>
+</html>

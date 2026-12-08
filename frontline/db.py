@@ -190,6 +190,10 @@ MIGRATIONS = {
         "binned_at": "TEXT NOT NULL DEFAULT ''",  # completed or deleted: sits in the bin, deleted for good after BIN_DAYS
         "bin_reason": "TEXT NOT NULL DEFAULT ''",  # "completed" | "deleted"
     },
+    "library": {
+        "annots": "TEXT NOT NULL DEFAULT '[]'",  # highlights & notes made in a PDF app: [{page, kind, quote, note, author, at}]
+        "annots_sig": "TEXT NOT NULL DEFAULT ''",  # mtime:size of the PDF when they were read
+    },
     "projects": {
         "notes": "TEXT NOT NULL DEFAULT '[]'",  # quick notes: [{text, color, at}], in the right-hand sidebar
         "binned_at": "TEXT NOT NULL DEFAULT ''",  # as for ideas
@@ -528,7 +532,7 @@ def set_setting(key: str, value) -> None:
 # handle JSON/bool columns and timestamps, and ignore keys that aren't columns.
 
 RECORD_JSON = {
-    "library": ("authors", "tags"),
+    "library": ("authors", "tags", "annots"),
     "conferences": ("tags", "deadlines"),
     "ideas": ("tags", "papers", "milestones", "notes", "meta"),
     "projects": ("notes",),

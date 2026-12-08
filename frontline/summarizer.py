@@ -90,8 +90,8 @@ def _refused(resp) -> bool:
 
 
 class Summarizer:
-    def __init__(self) -> None:
-        self.provider = _provider()
+    def __init__(self, provider: str | None = None) -> None:
+        self.provider = provider or _provider()
         self.name = NAMES[self.provider]
         self.model = {"openai": config.OPENAI_MODEL, "gemini": config.GEMINI_MODEL}.get(self.provider, config.MODEL)
         self.client = None

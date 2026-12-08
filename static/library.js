@@ -9,6 +9,7 @@
     view: pref("lib.view") === "starred" ? "starred" : "all", sort: pref("lib.sort") || "relevance",
     collection: null,  // null = the library folder itself, "__missing" = files that vanished
     interest: null, openId: null, polling: null, lastScan: 0,
+    annotsAll: pref("lib.annots") === "all",  // every highlight, or only the ones you wrote a note on
   };
   const chats = new Map(), dives = new Map();
   Sections.library = L;
@@ -20,6 +21,7 @@
     await loadMeta();
     if (!L.meta.root_exists) return;
     await loadItems();
+    refreshAnnots();
     // pick up PDFs dropped into the folder (e.g. synced from another device) since the last look
     if (!L.meta.scan.running && Date.now() - L.lastScan > 5 * 60 * 1000) scan(false, true);
     else if (L.meta.scan.running) poll();
@@ -108,8 +110,8 @@
   const browsing = () => L.collection !== "__missing" && !L.q && !L.interest && L.view === "all";
 
   function haystack(r) {
-    return (r._h ??= [r.title, r.authors.join(" "), r.abstract, r.tldr, r.notes, r.tags.join(" "), r.venue, r.filename, r.year]
-      .join(" ").toLowerCase());
+    return (r._h ??= [r.title, r.authors.join(" "), r.abstract, r.tldr, r.notes, r.tags.join(" "), r.venue, r.filename, r.year,
+      ...(r.annots || []).map((a) => `${a.quote} ${a.note}`)].join(" ").toLowerCase());
   }
 
   function scoped() {  // collection (whole subtree) + interest + search, before the starred tab
@@ -141,6 +143,7 @@
 
   function render() {
     renderSide();
+    renderAnnots();
     renderInterests();
     const sc = scoped();
     const count = { all: sc.length, starred: sc.filter((r) => r.starred).length };
@@ -193,6 +196,52 @@
       L.meta.collections.map((c) => row(c, c.split("/").pop(), n(c), c.split("/").length - 1)).join("") +
       (missing ? row("__missing", "Missing files", missing) : "") +
       `<button class="person-row add" id="libNewColl">+ New collection</button>`;
+  }
+
+  // ---------------------------------------------------------------- highlights & notes (right sidebar)
+  // Made in Preview or any PDF app and saved into the PDF; the server reads them back out.
+
+  function annotHTML(a, id) {
+    return `<div class="annot ${a.quote ? "" : "note-only"}" role="button" tabindex="0" data-annot-file="${id}" title="Open in your PDF app">
+      <span class="annot-pg">p. ${a.page}</span>
+      ${a.quote ? `<blockquote>${esc(a.quote)}</blockquote>` : ""}
+      ${a.note ? `<p class="annot-note">${esc(a.note)}</p>` : ""}
+    </div>`;
+  }
+
+  function renderAnnots() {
+    const latest = (xs) => xs.reduce((m, a) => (a.at > m ? a.at : m), "");
+    const groups = scoped()
+      .map((r) => [r, (r.annots || []).filter((a) => L.annotsAll || a.note)])
+      .filter(([, xs]) => xs.length)
+      .sort(([, a], [, b]) => latest(b).localeCompare(latest(a)));
+    const n = groups.reduce((k, [, xs]) => k + xs.length, 0);
+    $("#libAnnotsCount").textContent = n || "";
+    $("#libAnnotsMode").textContent = L.annotsAll ? "Notes only" : "All highlights";
+    $("#libAnnots").innerHTML = groups.length
+      ? groups.map(([r, xs]) => `
+        <button class="text-btn annot-paper" data-annot-open="${r.id}" title="Details">${esc(r.title)}</button>
+        ${xs.map((a) => annotHTML(a, r.id)).join("")}`).join("")
+      : `<p class="people-empty">${L.annotsLoading ? `<span class="loading">Reading highlights from your PDFs…</span>`
+        : L.annotsAll ? "No highlights here yet. Highlight text in Preview (⌃⌘H) and it shows up here once Preview saves the PDF."
+        : "Highlight a line in Preview, right-click it and choose <b>Add Note</b>. Once Preview saves the PDF (⌘S, or when you close it), the line and your note show up here."}</p>`;
+  }
+
+  async function refreshAnnots() {  // ask the server to re-read PDFs saved since the last look
+    if (L.annotsBusy) return;
+    L.annotsBusy = true;
+    try {
+      for (let waited = false; ;) {
+        const st = await api("/api/library/annotations/refresh", { method: "POST" });
+        if (st.changed || st.running || waited) await loadItems();  // waited: a long first pass just ended
+        if (!st.running) break;
+        waited = true;
+        if (!L.annotsLoading) { L.annotsLoading = true; renderAnnots(); }
+        await new Promise((ok) => setTimeout(ok, 4000));
+      }
+    } catch {}
+    L.annotsBusy = L.annotsLoading = false;
+    if (state.section === "library") renderAnnots();
   }
 
   function renderInterests() {
@@ -371,7 +420,8 @@
     if (!el) return;
     $("#drawerAsk").hidden = L.tab !== "ask";
     if (L.tab === "notes") {
-      el.innerHTML = `<textarea class="notes" id="libNotes" placeholder="Your notes on this paper: key takeaways, quotes, how it relates to your work… (saved automatically)">${esc(r.notes)}</textarea>`;
+      const an = r.annots || [];
+      el.innerHTML = (an.length ? `<p class="hint">From your PDF app: what you highlighted and noted in this paper.</p><div class="drawer-annots">${an.map((a) => annotHTML(a, r.id)).join("")}</div>` : "") + `<textarea class="notes" id="libNotes" placeholder="Your notes on this paper: key takeaways, quotes, how it relates to your work… (saved automatically)">${esc(r.notes)}</textarea>`;
     } else if (L.tab === "abstract") {
       el.innerHTML = r.abstract ? `<p class="abstract">${esc(r.abstract)}</p>` : `<p class="hint">No abstract found for this PDF.</p>`;
     } else if (L.tab === "dive") {
@@ -441,6 +491,7 @@
     if (untag) return patch(r, { tags: r.tags.filter((t) => t !== untag) });
     const q = e.target.closest("[data-ask]")?.dataset.ask;
     if (q) return ask(q);
+    if (e.target.closest("[data-annot-file]")) return openFile(r);
     switch (d) {
       case "close": return closeDrawer();
       case "star": return patch(r, { starred: !r.starred });
@@ -514,6 +565,17 @@
       L.collection = b.dataset.coll === "\u0000" ? null : b.dataset.coll;
       render();
     };
+    $("#libAnnots").onclick = (e) => {
+      const open = e.target.closest("[data-annot-open]")?.dataset.annotOpen;
+      if (open) return L.open(+open);
+      const file = e.target.closest("[data-annot-file]")?.dataset.annotFile;
+      const r = file && L.items.find((x) => x.id === +file);
+      if (r) openFile(r);
+    };
+    $("#libAnnots").onkeydown = (e) => { if (e.key === "Enter" && e.target.matches(".annot")) e.target.click(); };
+    $("#libAnnotsMode").onclick = () => { L.annotsAll = !L.annotsAll; pref("lib.annots", L.annotsAll ? "all" : "notes"); renderAnnots(); };
+    // coming back from Preview: pick up what was just highlighted or noted
+    window.addEventListener("focus", () => { if (state.section === "library" && L.meta?.root_exists) refreshAnnots(); });
     $("#libSort").onchange = (e) => { L.sort = pref("lib.sort", e.target.value); render(); };
     $("#libRescan").onclick = () => scan(false);
     $("#libFiles").onchange = (e) => { upload(e.target.files); e.target.value = ""; };
