@@ -1,7 +1,7 @@
-"""AI paper cards, deep dives, Q&A and sweep digests via Claude or OpenAI (with a no-LLM fallback).
+"""AI paper cards, deep dives, Q&A and sweep digests via Claude, OpenAI or Gemini (with a no-LLM fallback).
 
-FRONTLINE_LLM picks the provider: "claude", "openai", or "auto" (OpenAI when only an OpenAI key
-is set, otherwise Claude).
+FRONTLINE_LLM picks the provider: "claude", "openai", "gemini", or "auto" (whichever single key is
+set; Claude when an Anthropic key is set or none is).
 """
 
 import asyncio
@@ -14,6 +14,9 @@ from pathlib import Path
 import anthropic
 import httpx
 import openai
+from google import genai
+from google.genai import errors as genai_errors
+from google.genai import types as genai_types
 
 from . import config
 
@@ -39,7 +42,7 @@ ideas tangentially; 1-3 = mentions topic keywords but is about something else; 0
 
 AUTH_ERRORS = (anthropic.AuthenticationError, anthropic.PermissionDeniedError,
                openai.AuthenticationError, openai.PermissionDeniedError)
-API_ERRORS = (anthropic.APIError, openai.APIError)
+API_ERRORS = (anthropic.APIError, openai.APIError, genai_errors.APIError)
 
 
 class Refused(Exception):
@@ -52,6 +55,13 @@ def explain(e: Exception) -> str:
     err = body.get("error", body) if isinstance(body, dict) else None
     detail = err.get("message") if isinstance(err, dict) else None
     status = getattr(e, "status_code", None)
+    if isinstance(e, genai_errors.APIError):
+        status, detail = e.code, e.message
+        if status in (400, 401, 403) and "API key" in (detail or ""):
+            return f"The Gemini key was rejected; check GEMINI_API_KEY in .env. {detail}".strip()
+        if status == 429 and "quota" in (detail or "").lower():
+            return (f"Your Gemini quota for {config.GEMINI_MODEL} is used up (some models have no free tier); "
+                    "enable billing in Google AI Studio or set another GEMINI_MODEL in .env.")
     if isinstance(err, dict) and err.get("type") == "insufficient_quota":
         return f"Your OpenAI account is out of credits. {detail or ''}".strip()
     if status == 429:
@@ -62,9 +72,16 @@ def explain(e: Exception) -> str:
 
 
 def _provider() -> str:
-    if config.LLM_PROVIDER in ("claude", "openai"):
+    if config.LLM_PROVIDER in ("claude", "openai", "gemini"):
         return config.LLM_PROVIDER
-    return "openai" if config.OPENAI_API_KEY and not config.ANTHROPIC_API_KEY else "claude"
+    if config.ANTHROPIC_API_KEY:
+        return "claude"
+    if config.GEMINI_API_KEY and not config.OPENAI_API_KEY:
+        return "gemini"
+    return "openai" if config.OPENAI_API_KEY else "claude"
+
+
+NAMES = {"claude": "Claude", "openai": "OpenAI", "gemini": "Gemini"}
 
 
 def _refused(resp) -> bool:
@@ -75,8 +92,8 @@ def _refused(resp) -> bool:
 class Summarizer:
     def __init__(self) -> None:
         self.provider = _provider()
-        self.name = "OpenAI" if self.provider == "openai" else "Claude"
-        self.model = config.OPENAI_MODEL if self.provider == "openai" else config.MODEL
+        self.name = NAMES[self.provider]
+        self.model = {"openai": config.OPENAI_MODEL, "gemini": config.GEMINI_MODEL}.get(self.provider, config.MODEL)
         self.client = None
         self.disabled_reason = ""
         try:
@@ -84,6 +101,12 @@ class Summarizer:
                 if not config.OPENAI_API_KEY:
                     raise ValueError("OPENAI_API_KEY is not set")
                 self.client = openai.AsyncOpenAI(api_key=config.OPENAI_API_KEY)
+            elif self.provider == "gemini":
+                if not config.GEMINI_API_KEY:
+                    raise ValueError("GEMINI_API_KEY is not set")
+                # keep the sync Client referenced: when it is garbage-collected it closes .aio too
+                self._genai = genai.Client(api_key=config.GEMINI_API_KEY)
+                self.client = self._genai.aio
             else:
                 self.client = anthropic.AsyncAnthropic()
         except Exception as e:  # no credentials resolvable at construction time
@@ -96,12 +119,21 @@ class Summarizer:
         try:
             if self.provider == "openai":
                 await self.client.models.retrieve(self.model)
+            elif self.provider == "gemini":
+                await self.client.models.get(model=self.model)
             else:
                 await self.client.models.list(limit=1)
         except (*AUTH_ERRORS, TypeError) as e:
             self._disable(str(e))
         except openai.NotFoundError:
             self._disable(f"OpenAI model {self.model!r} not found; set OPENAI_MODEL in .env")
+        except genai_errors.ClientError as e:
+            if e.code == 404:
+                self._disable(f"Gemini model {self.model!r} not found; set GEMINI_MODEL in .env")
+            elif e.code in (400, 401, 403):
+                self._disable(e.message or str(e))
+            else:
+                log.info("%s probe inconclusive: %s", self.name, e)
         except API_ERRORS as e:
             log.info("%s probe inconclusive: %s", self.name, e)
 
@@ -128,6 +160,35 @@ class Summarizer:
             for p in parts
         ]
 
+    def _gemini_config(self, system: str, effort: str, max_tokens: int, **kw) -> "genai_types.GenerateContentConfig":
+        # Gemini 3 takes a thinking level; 2.5 models take a token budget
+        if self.model.startswith("gemini-3"):
+            thinking = genai_types.ThinkingConfig(thinking_level="low" if effort == "low" else "high")
+        elif self.model.startswith("gemini-2.5"):
+            thinking = genai_types.ThinkingConfig(thinking_budget={"low": 1024, "medium": 8192}.get(effort, 24576))
+        else:
+            thinking = None
+        return genai_types.GenerateContentConfig(
+            system_instruction=system, max_output_tokens=max_tokens, thinking_config=thinking, **kw)
+
+    @staticmethod
+    def _gemini_content(content) -> list:
+        if isinstance(content, str):
+            return [genai_types.Part.from_text(text=content)]
+        return [
+            genai_types.Part.from_bytes(data=base64.b64decode(p["pdf"]), mime_type="application/pdf")
+            if "pdf" in p else genai_types.Part.from_text(text=p["text"])
+            for p in content
+        ]
+
+    @staticmethod
+    def _gemini_refused(resp) -> bool:
+        if resp.prompt_feedback and resp.prompt_feedback.block_reason:
+            return True
+        reason = resp.candidates[0].finish_reason if resp.candidates else None
+        return reason in (genai_types.FinishReason.SAFETY, genai_types.FinishReason.PROHIBITED_CONTENT,
+                          genai_types.FinishReason.BLOCKLIST, genai_types.FinishReason.SPII)
+
     @staticmethod
     def _claude_content(parts: list[dict]) -> list[dict]:
         return [
@@ -148,6 +209,15 @@ class Summarizer:
             if _refused(resp):
                 raise Refused("openai")
             return json.loads(resp.output_text)
+        if self.provider == "gemini":
+            resp = await self.client.models.generate_content(
+                model=self.model, contents=prompt,
+                config=self._gemini_config(system, effort, 8000, response_mime_type="application/json",
+                                           response_json_schema=schema),
+            )
+            if self._gemini_refused(resp) or not resp.text:
+                raise Refused("gemini")
+            return json.loads(resp.text)
         resp = await self.client.messages.create(
             model=self.model, max_tokens=8000, system=system,
             messages=[{"role": "user", "content": prompt}],
@@ -170,6 +240,16 @@ class Summarizer:
             if _refused(resp):
                 return f"_{self.name} declined to answer this request._"
             return resp.output_text.strip()
+        if self.provider == "gemini":
+            resp = await self.client.models.generate_content(
+                model=self.model,
+                contents=[genai_types.Content(role="model" if m["role"] == "assistant" else "user",
+                                              parts=self._gemini_content(m["content"])) for m in messages],
+                config=self._gemini_config(system, effort, min(max_tokens, 65536)),
+            )
+            if self._gemini_refused(resp):
+                return f"_{self.name} declined to answer this request._"
+            return (resp.text or "").strip()
         async with self.client.messages.stream(
             model=self.model, max_tokens=max_tokens, system=system,
             messages=[{"role": m["role"], "content": m["content"] if isinstance(m["content"], str)

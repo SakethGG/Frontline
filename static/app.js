@@ -636,7 +636,7 @@ function openSettings() {
   $("#setTheme").value = root.dataset.theme || "";
   $("#setTextSize").value = root.style.zoom || "1";
   const s = state.status || {};
-  const envKey = s.provider === "OpenAI" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY";
+  const envKey = { OpenAI: "OPENAI_API_KEY", Gemini: "GEMINI_API_KEY" }[s.provider] || "ANTHROPIC_API_KEY";
   const row = (name, on, value) => `<div class="setting-row"><span>${name}</span><span class="${on ? "ok" : "off-val"}">${value}</span></div>`;
   $("#statusBox").innerHTML =
     row("AI summaries", s.ai, s.ai ? `${esc(s.provider)} · ${esc(s.model)}` : `Off: add ${envKey}`) +
