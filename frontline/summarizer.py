@@ -524,6 +524,19 @@ class Summarizer:
             "## Line-level notes (up to 8: quote, then a suggestion)\n## Before you publish (a short checklist)\n"
             "Don't rewrite the post. Keep the writer's voice; suggest, don't replace."
         ),
+        "grammar": (
+            "Check only the title, hook and draft above for grammar, spelling and punctuation mistakes. Ignore the "
+            "fragments, and ignore Markdown syntax, code, LaTeX, links and deliberate stylistic choices (fragments for "
+            "effect, informal tone, starting with 'And'). Don't comment on style, structure or content.\n"
+            "The writer will fix each mistake themselves, so never rewrite the post or return a corrected version. "
+            "For each mistake, in the order it appears, give a numbered Markdown list item:\n"
+            "**\"exact quoted words containing the mistake\"** (where: title, hook, or paragraph N)\n"
+            "- *What's wrong:* the mistake in a few words\n"
+            "- *Why:* the grammar rule, explained simply so the writer learns it\n"
+            "- *Correct form:* only the corrected words, not the whole sentence\n"
+            "Group repeats of the same mistake into one item listing every place. End with one line counting the "
+            "mistakes. If there are none, say so in one line."
+        ),
     }
 
     async def idea_assist(self, mode: str, idea: dict, papers: list[dict], context: str) -> str:

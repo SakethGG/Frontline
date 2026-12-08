@@ -354,6 +354,7 @@
           <button class="ghost-btn" data-assist="outline" title="A structure built from what you've already written">🧭 Suggest an outline</button>
           <button class="ghost-btn" data-assist="titles" title="Ten title and subtitle options">🏷 Title ideas</button>
           <button class="ghost-btn" data-assist="edit" title="An editor's read: what's working, where readers drift, line notes">🔍 Editor's read</button>
+          <button class="ghost-btn" data-assist="grammar" title="Points out grammar, spelling and punctuation mistakes and explains each one. Your draft is left untouched: you fix them yourself">✓ Check grammar</button>
         </div>
         <div id="ideaAssist">${a ? assistHTML(a) : ""}</div>
       </div>
@@ -382,11 +383,11 @@
       `draft: ${i.status !== "published"}`, "---", "", body.trim(), ""].join("\n");
   }
 
-  const ASSIST_TITLE = { critique: "Pressure-test", expand: "Brainstorm", proposal: "Proposal draft", outline: "Suggested outline", titles: "Title ideas", edit: "Editor's read" };
+  const ASSIST_TITLE = { critique: "Pressure-test", expand: "Brainstorm", proposal: "Proposal draft", outline: "Suggested outline", titles: "Title ideas", edit: "Editor's read", grammar: "Grammar check" };
   const assistHTML = (a) => a.loading
-    ? `<div class="assist-out"><span class="loading">Thinking about your idea…</span></div>`
+    ? `<div class="assist-out"><span class="loading">${a.mode === "grammar" ? "Checking your grammar…" : "Thinking about your idea…"}</span></div>`
     : `<div class="assist-out"><div class="md">${md(a.markdown)}</div>
-        <div class="assist-foot"><button class="ghost-btn" data-x="assist-append">${a.mode in { outline: 1, titles: 1, edit: 1 } ? "Save as a fragment" : "Append to notes"}</button>
+        <div class="assist-foot"><button class="ghost-btn" data-x="assist-append">${a.mode in { outline: 1, titles: 1, edit: 1, grammar: 1 } ? "Save as a fragment" : "Append to notes"}</button>
         <button class="ghost-btn" data-x="assist-copy">Copy</button><button class="text-btn" data-x="assist-dismiss">Dismiss</button></div></div>`;
 
   async function runAssist(i, mode) {
@@ -402,8 +403,10 @@
       return;
     }
     assists.set(i.id, { mode, loading: true });
-    $("#ideaAssist").innerHTML = assistHTML({ loading: true });
+    $("#ideaAssist").innerHTML = assistHTML({ mode, loading: true });
     try {
+      // the server reads the saved post, so save anything typed in the last moment first
+      if (Object.keys(pendingEdits(i.id)).length) await patch(i.id, {}, { rerender: false });
       const { markdown } = await api(`/api/ideas/${i.id}/assist`, { method: "POST", body: { mode } });
       assists.set(i.id, { mode, markdown });
     } catch (e) { assists.delete(i.id); toast(e.message, 5000); }

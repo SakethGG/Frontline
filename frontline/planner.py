@@ -178,7 +178,7 @@ def _context() -> str:
 
 
 class AssistIn(BaseModel):
-    mode: str = Field(pattern="^(critique|expand|proposal|roadmap|outline|titles|edit)$")  # the last three: blogs
+    mode: str = Field(pattern="^(critique|expand|proposal|roadmap|outline|titles|edit|grammar)$")  # the last four: blogs
 
 
 @router.post("/ideas/{iid}/assist")
