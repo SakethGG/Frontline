@@ -36,6 +36,14 @@
     } catch { return iso.slice(0, 16); }
   }
 
+  // the same instant in India time, unless that's already the viewer's or the venue's zone
+  const IST_ZONES = ["Asia/Kolkata", "Asia/Calcutta"];
+  function istTime(d) {
+    if (IST_ZONES.includes(LOCAL_TZ) || IST_ZONES.includes(TZ_ALIASES[String(d.tz || "").toUpperCase()] || d.tz)) return "";
+    const t = new Date(d.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+    return ` · ${esc(t)} IST`;
+  }
+
   // ---------------------------------------------------------------- loading
 
   C.show = async () => {
@@ -101,7 +109,7 @@
     return `<li class="${cd.cls}">
       <span class="countdown ${cd.cls}" title="${esc(new Date(d.at).toString())}">${cd.text}</span>
       <span class="tl-main"><b>${esc(title(d.c))}</b>${d.c.kind !== "conference" ? ` <span class="kind-badge">${KIND[d.c.kind]}</span>` : ""} · ${esc(d.label)}
-        <small>${fmtWhen(d.at)} your time${d.tz && d.tz !== LOCAL_TZ ? ` · ${esc(inZone(d.at, d.tz).replace("T", " "))} ${esc(d.tz)}` : ""}</small></span>
+        <small>${fmtWhen(d.at)} your time${d.tz && d.tz !== LOCAL_TZ ? ` · ${esc(inZone(d.at, d.tz).replace("T", " "))} ${esc(d.tz)}` : ""}${istTime(d)}</small></span>
       ${d.c.url ? `<a class="act" href="${esc(d.c.url)}" target="_blank" rel="noopener" title="Website">↗</a>` : ""}
     </li>`;
   }
