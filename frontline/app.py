@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import assistant, backup, conferences, config, db, features, library, notify, planner, researchers, sources
+from . import assistant, backup, conferences, config, db, library, notify, planner, researchers, sources
 from .summarizer import API_ERRORS, explain, summarizer
 from .sweep import auto_sweep_loop, manager
 
@@ -41,7 +41,6 @@ app.include_router(assistant.router)
 app.include_router(conferences.router)
 app.include_router(planner.router)
 app.include_router(backup.router)
-features.mount(app)  # Running + Health trackers from the Be-Better project (optional)
 
 
 @app.get("/api/calendar.ics")
@@ -74,7 +73,6 @@ def status():
         "channels": notify.channels(),
         "auto_sweep_hours": config.AUTO_SWEEP_HOURS,
         "sweep": manager.state,
-        "features": features.enabled,
     }
 
 

@@ -138,7 +138,6 @@ Open http://localhost:8000. Press `Ctrl+C` to stop.
 
 - **Panels:** your next deadlines, today's missions (with your rank, XP and daily goal), the best unread papers on the radar, papers recently added to your library, and recent ideas. Each panel links to its section.
 - **Focus timer** (left sidebar): a pomodoro with 25/5, 50/10 or 15/3 minute presets and a long break every fourth session. Pick the task you're working on, and it counts today's sessions and minutes. It keeps running when you switch sections or reload, shows the time left in the window title, and sends a notification when a session ends. Press `f` to start or pause.
-- **Running & health** (right sidebar): shown when the optional trackers are installed; see [Running & health trackers](#-running--health-trackers).
 
 </details>
 
@@ -279,18 +278,6 @@ Each new passage reuses the same window. If Frontline isn't running, the shortcu
 
 ---
 
-## 🏃 Running & health trackers
-
-Frontline can also host two personal trackers from the companion **Be-Better** project
-(`~/Projects/Be-Better-Features-for-my-personal-interface`, or wherever `FRONTLINE_BEBETTER_DIR` points):
-
-- **Running:** every run (imported from Strava, Garmin, GPX/TCX or your own CSV, or logged by hand), weekly and monthly volume, personal bests, goals, upcoming competitions with countdowns and predicted finish times, and shoe mileage.
-- **Health:** the food you eat with calories and macros, water, sleep, weight, mood, daily habits and a short daily reflection.
-
-When the project is found, **Home** gets a **Running** panel (this week vs your weekly goal, the last 8 weeks, month and year totals, your next race and your last run) and a **Health today** panel. Click either panel, or **Open tracker ⤢**, and the tracker opens over the whole window. Press **Esc** or **✕ Close** to come back. The trackers keep their data in the Be-Better project's `data/` folder, so the same runs show up whether you open them from Frontline or run Be-Better on its own. If the project isn't there, Frontline works exactly as before.
-
----
-
 ## Moving to a new computer
 
 There's no account or cloud, so your data travels as one file. Open **⚙ Settings → Your data**:
@@ -326,7 +313,6 @@ All settings live in `.env` (copy it from `.env.example`). Only an API key is ne
 | `NTFY_TOPIC` | Push notifications. Install the ntfy app, subscribe to a hard-to-guess topic name, and put that name here |
 | `NTFY_SERVER` | Your own ntfy server, if you don't use `https://ntfy.sh` |
 | `SMTP_*`, `DIGEST_TO` | Email digest (for Gmail, use an app password with `smtp.gmail.com:587`) |
-| `FRONTLINE_BEBETTER_DIR` | Where the optional Running & Health trackers live (default `../Be-Better-Features-for-my-personal-interface`) |
 | `FRONTLINE_CONFERENCE_CATALOG_URL` | Where the conference catalog is downloaded from (default: the huggingface/ai-deadlines repository) |
 | `FRONTLINE_LIBRARY_DIR` | Default library folder (picking one in the app overrides it). E.g. `~/Documents/Research Papers`, or a folder inside Google Drive / Dropbox to sync it |
 | `SEMANTIC_SCHOLAR_API_KEY`, `OPENALEX_MAILTO` | Optional. Raise API rate limits |
@@ -372,11 +358,10 @@ All settings live in `.env` (copy it from `.env.example`). Only an API key is ne
 | `frontline/backup.py` | Back up everything to one `.frontline` file and restore it on another computer |
 | `frontline/conferences.py` | Conference catalog, tracked venues, time zones, calendar export |
 | `frontline/planner.py` | Ideas and blog posts, their assistants, projects, tasks, the bin and personal deadlines |
-| `frontline/features.py` | Mounts the optional Running & Health trackers |
 | `frontline/db.py` | SQLite storage |
 | `frontline/app.py` | FastAPI routes |
 | `frontline/desktop.py` | Desktop window (pywebview), the reading assistant's window, Windows shortcuts and macOS `.app` installer |
-| `static/` | The single-page UI (no build step): `app.js` (shared helpers + Radar), `md.js` (Markdown + LaTeX), `home.js`, `pomodoro.js`, `library.js`, `conferences.js`, `ideas.js`, `projects.js`, `quest.js` (missions, XP, badges), `bin.js`, `features.js`; `assist.html` + `assist.js` are the reading assistant's window |
+| `static/` | The single-page UI (no build step): `app.js` (shared helpers + Radar), `md.js` (Markdown + LaTeX), `home.js`, `pomodoro.js`, `library.js`, `conferences.js`, `ideas.js`, `projects.js`, `quest.js` (missions, XP, badges), `bin.js`; `assist.html` + `assist.js` are the reading assistant's window |
 
 </details>
 
