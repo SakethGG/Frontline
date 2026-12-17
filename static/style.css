@@ -1125,7 +1125,7 @@ textarea.notes.writer {
 .preview-box.writer { font-family: Charter, "Iowa Old Style", Georgia, Cambria, serif; font-size: 17px; line-height: 1.75; padding: 8px 18px; }
 
 /* focus mode: the drawer fills the window and only the draft remains */
-/* a blog post always opens as a full window; the ✕ stays top-right */
+/* every post or idea in Ideas opens as a full window; the ✕ stays top-right */
 .reader.drawer.writing { width: 100vw; border-left: 0; box-shadow: none; }
 .drawer.writing .reader-scroll { padding-top: 28px; }
 .drawer.writing .blog-page { max-width: 820px; margin: 0 auto; }

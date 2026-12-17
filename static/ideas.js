@@ -1,7 +1,7 @@
 // Ideas: a pure ideation space. Quick capture, then develop ideas into proposals and roadmaps,
 // link the papers they build on, ask the AI to critique / brainstorm / draft, and promote to a project.
 // Blog posts are ideas too, with their own writer's editor: a blank page, writing stages, word counts,
-// a focus mode, fragments, an editor-style assistant and Markdown export for the website.
+// a focus mode (every kind has one), fragments, an editor-style assistant and Markdown export for the website.
 (() => {
   const I = {
     placeholder: "Search ideas…",
@@ -224,23 +224,27 @@
 
   function renderDrawer(i) {
     if (isBlog(i)) return renderBlogDrawer(i);
-    $("#drawer").classList.remove("writing", "focus");
+    // like a blog post, every idea opens as a full window; focus mode then leaves only the title and notes
+    $("#drawer").classList.add("writing");
+    $("#drawer").classList.toggle("focus", I.focus);
     const proj = I.projects.find((p) => p.idea_id === i.id);
     const done = i.milestones.filter((m) => m.done).length;
     const a = assists.get(i.id);
     openDrawer(`
       <div class="reader-nav"><span class="drawer-kicker">${KINDS[i.kind]}</span><span class="save-state" id="ideaSaved"></span></div>
       <div class="reader-actions">
-        <button class="ghost-btn ${i.pinned ? "on" : ""}" data-x="pin">${i.pinned ? "★ Pinned" : "☆ Pin"}</button>
+        <button class="ghost-btn ${I.focus ? "on" : ""}" data-x="focus" title="Full-screen writing, just you and your notes (Esc to leave)">${I.focus ? "⤡ Exit focus" : "⤢ Focus"}</button>
+        <button class="ghost-btn ${i.pinned ? "on" : ""} blog-extra" data-x="pin">${i.pinned ? "★ Pinned" : "☆ Pin"}</button>
         <button class="icon-btn" data-x="close" title="Close (Esc)" aria-label="Close">✕</button>
       </div>`, `
+      <div class="blog-page">
       <input class="title-input" data-f="title" value="${esc(i.title)}" aria-label="Title">
-      <div class="lib-controls">
+      <div class="lib-controls blog-extra">
         <label class="inline">Kind <select data-f="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${i.kind === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <label class="inline">Status <select data-f="status">${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}" ${i.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <span class="hint inline">Captured ${esc(stamp(i.created_at))}</span>
       </div>
-      <div class="tag-editor">
+      <div class="tag-editor blog-extra">
         ${i.tags.map((t) => `<span class="tag removable">${esc(t)}<button data-untag="${esc(t)}" aria-label="Remove tag">×</button></span>`).join("")}
         <input data-x="tag-input" placeholder="+ tag" list="ideaTagList" aria-label="Add a tag">
         <datalist id="ideaTagList">${[...new Set(I.ideas.flatMap((x) => x.tags))].filter((t) => !i.tags.includes(t)).map((t) => `<option value="${esc(t)}">`).join("")}</datalist>
@@ -251,8 +255,10 @@
         <div class="seg small"><button data-x="write" class="${I.preview ? "" : "on"}">Write</button><button data-x="preview" class="${I.preview ? "on" : ""}">Preview</button></div>
       </div>
       ${I.preview
-        ? `<div class="md preview-box" data-x="write">${md(i.body) || `<p class="hint">Nothing written yet.</p>`}</div>`
-        : `<textarea class="notes big" data-f="body" placeholder="Brain-dump freely. Markdown works: ## headings, - bullets, **bold**.">${esc(i.body)}</textarea>`}
+        ? `<div class="md preview-box ${I.focus ? "writer" : ""}" data-x="write">${md(i.body) || `<p class="hint">Nothing written yet.</p>`}</div>`
+        : `<textarea class="notes big ${I.focus ? "writer" : ""}" data-f="body" placeholder="Brain-dump freely. Markdown works: ## headings, - bullets, **bold**.">${esc(i.body)}</textarea>`}
+
+      <div class="blog-extra">
       ${quickNotesHTML(i)}
 
       <div class="editor-head"><h4 class="sec-title">Milestones ${i.milestones.length ? `<span class="hint inline">${done}/${i.milestones.length}</span>` : ""}</h4></div>
@@ -292,8 +298,11 @@
         <span class="spacer"></span>
         <button class="ghost-btn done-btn" data-x="complete" title="Done with this: moves it to the bin for 30 days">✓ Completed</button>
         <button class="danger-btn" data-x="delete">Delete</button>
+      </div>
+      </div>
       </div>`);
     $$("#drawer [data-qn]").forEach(fitNote);
+    if (I.focus && !I.preview) $('#drawer [data-f="body"]')?.focus();
   }
 
   // ---------------------------------------------------------------- blog editor

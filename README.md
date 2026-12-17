@@ -223,6 +223,7 @@ Each new passage reuses the same window. If Frontline isn't running, the shortcu
 
 - **Capture:** type an idea and press Enter. Proposals and roadmaps start from a template.
 - **Develop:** write Markdown notes (they save as you type), jot small **quick notes** beside them (colour-coded sticky notes for passing thoughts, edited in place), add tags and a milestone checklist, link the papers an idea builds on, and move ideas through **Spark → Exploring → Developing → Active → Parked** on a drag-and-drop board.
+- Every idea, project, proposal and roadmap opens as a full window, and its **⤢ Focus** mode leaves just the title and your notes (Esc to leave).
 - **AI assistant** (API key needed):
   - **Pressure-test** gives strengths, weak spots, a novelty check against the linked papers, and next steps.
   - **Brainstorm** suggests six directions.
