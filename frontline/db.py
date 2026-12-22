@@ -189,6 +189,7 @@ MIGRATIONS = {
         "meta": "TEXT NOT NULL DEFAULT '{}'",  # per-kind extras, e.g. a blog post's {hook, target, url}
         "binned_at": "TEXT NOT NULL DEFAULT ''",  # completed or deleted: sits in the bin, deleted for good after BIN_DAYS
         "bin_reason": "TEXT NOT NULL DEFAULT ''",  # "completed" | "deleted"
+        "priority": "INTEGER NOT NULL DEFAULT 0",  # place in its kind's priority list, 1 = do first; 0 = not on it
     },
     "library": {
         "annots": "TEXT NOT NULL DEFAULT '[]'",  # highlights & notes made in a PDF app: [{page, kind, quote, note, author, at}]
@@ -596,6 +597,17 @@ def update_record(table: str, rid: int, d: dict) -> dict | None:
                   (*d.values(), rid))
         c.commit()
     return get_record(table, rid)
+
+
+def set_idea_priorities(kind: str, ids: list[int]) -> None:
+    """Make `ids` the priority list for `kind`, in order (1 = do first); every other idea of that kind leaves it.
+    Reordering isn't an edit, so updated_at stays as it was."""
+    with _lock:
+        c = conn()
+        with c:
+            c.execute("UPDATE ideas SET priority = 0 WHERE kind = ? AND priority != 0", (kind,))
+            c.executemany("UPDATE ideas SET priority = ? WHERE id = ? AND kind = ? AND binned_at = ''",
+                          [(k + 1, iid, kind) for k, iid in enumerate(ids)])
 
 
 def task_history() -> list[dict]:

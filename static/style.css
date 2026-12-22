@@ -1102,6 +1102,42 @@ fieldset.deadlines legend { font-weight: 700; font-size: 13px; padding: 0 6px; }
 .sm-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 8px; font-size: 11px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .q-badge.got .q-medal::after { animation: none; } .q-medal, .q-tip { transition: none; } }
 
+/* ---------- ideas: priority list, right-hand sidebar ---------- */
+.people.idea-prio { grid-column: 3; justify-self: end; transition: background-color .12s; }
+.idea-prio.over { background: var(--accent-soft); border-style: dashed; }
+.idea-prio .people-title { display: flex; align-items: center; gap: 8px; }
+.idea-prio .people-list { gap: 12px; }
+.prio-group { display: flex; flex-direction: column; gap: 6px; }
+.prio-group .side-sep { margin: 0 2px; }
+.prio-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.prio-list.drop-end::after { content: ""; height: 4px; border-radius: 2px; background: var(--accent-2); }
+.prio-item {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 8px; cursor: grab;
+  background: var(--surface); border: 2px solid var(--ink); border-left-width: 6px; border-radius: 6px; box-shadow: var(--shadow-sm);
+}
+.prio-item.kind-idea { border-left-color: var(--accent); } .prio-item.kind-proposal { border-left-color: var(--blue); }
+.prio-item.kind-roadmap { border-left-color: var(--purple); } .prio-item.kind-project { border-left-color: var(--good); }
+.prio-item.kind-blog { border-left-color: var(--accent-2); }
+.prio-item.dragging { opacity: .45; }
+.prio-item.drop-before::before { content: ""; position: absolute; left: -6px; right: -2px; top: -7px; height: 4px; border-radius: 2px; background: var(--accent-2); }
+.prio-num {
+  flex: none; width: 22px; height: 22px; display: grid; place-items: center; font-size: 11.5px; font-weight: 800;
+  border: 2px solid var(--ink); border-radius: 50%; background: var(--surface-2); color: var(--text);
+}
+.prio-item:first-child .prio-num { background: var(--accent-2); color: var(--on-accent); }  /* the one to do now */
+.prio-title {
+  flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.3;
+  color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.prio-title:hover { text-decoration: underline; }
+.prio-empty { margin: 0; padding: 14px 10px; border: 2px dashed var(--ink); border-radius: 6px; text-align: center; font-size: 12.5px; color: var(--muted); }
+.prio-hint { margin: 0 2px; font-size: 11.5px; color: var(--muted); }
+.pill.prio-pill { background: var(--ink); color: var(--surface); }
+@media (max-width: 1240px) {
+  .layout > .people.idea-prio { grid-column: 1; margin-top: 0; margin-bottom: 40px; }
+  .idea-prio .people-list { flex-direction: column; overflow: visible; }
+}
+
 /* ---------- blog posts (a writer's editor inside Ideas) ---------- */
 .pill.kind-blog { background: var(--accent-2); color: var(--on-accent); }
 .idea-card.kind-blog { border-top-color: var(--accent-2); }

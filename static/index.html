@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/style.css?v=33">
+  <link rel="stylesheet" href="/static/style.css?v=34">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
@@ -193,6 +193,11 @@
     <div id="ideaBoard"></div>
     <div class="empty" id="ideaEmpty" hidden></div>
   </main>
+  <!-- Ideas: what to work on first. One ordered list per kind; drag cards in, drag to reorder (ideas.js) -->
+  <aside class="people idea-prio" aria-label="Priority list" data-for="ideas" hidden>
+    <h2 class="people-title">Priority <span class="hint inline" id="ideaPrioLabel"></span></h2>
+    <div class="people-list" id="ideaPrio"></div>
+  </aside>
 
   <!-- Projects: to-do board + future tasks -->
   <main class="page" data-section="projects" hidden>
@@ -598,7 +603,7 @@
   <script src="/static/library.js?v=6"></script>
   <script src="/static/conferences.js?v=2"></script>
   <script src="/static/bin.js?v=2"></script>
-  <script src="/static/ideas.js?v=6"></script>
+  <script src="/static/ideas.js?v=7"></script>
   <script src="/static/projects.js?v=7"></script>
 </body>
 </html>

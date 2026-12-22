@@ -126,12 +126,32 @@ def create_idea(body: IdeaIn):
     return db.insert_record("ideas", d)
 
 
+class PriorityIn(BaseModel):
+    kind: str = Field(pattern=IDEA_KINDS)
+    ids: list[int] = Field(max_length=500)
+
+
+@router.put("/ideas/priority")
+def set_priority(body: PriorityIn):
+    """Replace one kind's priority list (blog, idea, proposal…) with these ideas, top first."""
+    db.set_idea_priorities(body.kind, list(dict.fromkeys(body.ids)))
+    return {"ok": True}
+
+
+def _priority_end(kind: str) -> int:
+    rows = db.list_records("ideas", where=f"{LIVE} AND kind = ? AND priority > 0", args=(kind,))
+    return max((r["priority"] for r in rows), default=0) + 1
+
+
 @router.patch("/ideas/{iid}")
 def update_idea(iid: int, body: IdeaIn):
-    _get("ideas", iid)
+    cur = _get("ideas", iid)
     d = body.model_dump(exclude_none=True)
     if "tags" in d:
         d["tags"] = list(dict.fromkeys(t.strip() for t in d["tags"] if t.strip()))
+    # a prioritised idea that changes kind joins the bottom of its new kind's list
+    if d.get("kind", cur["kind"]) != cur["kind"] and cur.get("priority"):
+        d["priority"] = _priority_end(d["kind"])
     return db.update_record("ideas", iid, d)
 
 
@@ -142,8 +162,8 @@ def _to_bin(table: str, rid: int, reason: str, extra: dict | None = None) -> dic
 
 @router.post("/ideas/{iid}/complete")
 def complete_idea(iid: int):
-    """Mark an idea or blog post completed: it leaves the list for the bin."""
-    return _to_bin("ideas", iid, "completed")
+    """Mark an idea or blog post completed: it leaves the list (and its priority list) for the bin."""
+    return _to_bin("ideas", iid, "completed", {"priority": 0})
 
 
 @router.post("/ideas/{iid}/restore")
@@ -156,7 +176,7 @@ def restore_idea(iid: int):
 def delete_idea(iid: int, forever: bool = False):
     """Deleting moves an idea to the bin; only ?forever=1 (from the bin itself) deletes it for good."""
     if not forever:
-        return _to_bin("ideas", iid, "deleted")
+        return _to_bin("ideas", iid, "deleted", {"priority": 0})
     db.delete_record("ideas", iid)
     return {"ok": True}
 

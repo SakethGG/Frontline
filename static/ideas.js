@@ -10,6 +10,7 @@
   };
   Sections.ideas = I;
   const KINDS = { idea: "💡 Idea", project: "🚀 Project", proposal: "📝 Proposal", roadmap: "🗺 Roadmap", blog: "✍️ Blog" };
+  const KIND_TABS = { idea: "Ideas", project: "Projects", proposal: "Proposals", roadmap: "Roadmaps", blog: "Blogs" };
   const STATUSES = { spark: "Spark", exploring: "Exploring", developing: "Developing", active: "Active", parked: "Parked" };
   // blog posts reuse the same stored statuses, shown as writing stages, plus "published"
   const STAGES = { spark: "Idea", exploring: "Outlining", developing: "Drafting", active: "Editing", published: "Published", parked: "Parked" };
@@ -97,7 +98,68 @@
       ? `<h3>Nothing matches</h3><p>No ideas fit these filters.</p>`
       : `<h3>A blank page</h3><p>Type an idea above and press Enter. Rough is fine: sparks become proposals and roadmaps later.</p>`;
     if (blogView && !I.ideas.some(isBlog)) empty.innerHTML = `<h3>No posts yet</h3><p>Type a blog or essay idea above and press Enter. Each post gets its own page to outline, draft and polish.</p>`;
+    renderPriority();
   }
+
+  // ---------------------------------------------------------------- priority list
+  // Right-hand sidebar: what to work on first. Each kind keeps its own ordered list (idea.priority, 1 = first);
+  // a kind's tab shows its list, "All" shows every list. Drag cards in, drag rows to reorder, ✕ to take one off.
+
+  const prioList = (kind) => I.ideas.filter((i) => i.kind === kind && i.priority > 0)
+    .sort((a, b) => a.priority - b.priority || a.id - b.id);
+  let dragId = null;  // the idea being dragged: dragover can't read dataTransfer, so it's kept here
+
+  function renderPriority() {
+    const box = $("#ideaPrio");
+    const kinds = I.kind ? [I.kind] : Object.keys(KINDS).filter((k) => prioList(k).length);
+    $("#ideaPrioLabel").textContent = I.kind ? KIND_TABS[I.kind] : "";
+    const group = (k) => {
+      const xs = prioList(k);
+      return `<section class="prio-group" data-prio-kind="${k}">
+        ${I.kind ? "" : `<h3 class="side-sep">${KINDS[k]}</h3>`}
+        <ol class="prio-list">${xs.map((i, n) => `
+          <li class="prio-item kind-${i.kind}" draggable="true" data-pid="${i.id}">
+            <span class="prio-num">${n + 1}</span>
+            <button class="prio-title" data-prio-open title="Open">${esc(i.title)}</button>
+            <button class="icon-btn tiny" data-prio-rm title="Take off the priority list" aria-label="Take off the priority list">✕</button>
+          </li>`).join("")}</ol>
+        ${xs.length ? "" : `<p class="prio-empty">Drag ${KIND_TABS[k].toLowerCase()} here to line up what to do first.</p>`}
+      </section>`;
+    };
+    box.innerHTML = kinds.map(group).join("") +
+      (!kinds.length ? `<p class="prio-empty">Drag cards here to line up what to do first. Each kind (ideas, blogs, proposals…) keeps its own list.</p>` : "") +
+      (kinds.some((k) => prioList(k).length) ? `<p class="prio-hint">Top = do first. Drag to reorder.</p>` : "");
+  }
+
+  async function setPriority(kind, ids) {
+    const rank = new Map(ids.map((id, n) => [id, n + 1]));
+    I.ideas.forEach((i) => { if (i.kind === kind) i.priority = rank.get(i.id) || 0; });
+    render();
+    try { await api("/api/ideas/priority", { method: "PUT", body: { kind, ids } }); }
+    catch (e) { toast(e.message); await I.show(); }
+  }
+
+  // where the dragged idea would land: its kind's list, before `before` (or at the end when null)
+  function prioTarget(e) {
+    const i = I.ideas.find((x) => x.id === dragId);
+    if (!i) return null;
+    const ol = $(`#ideaPrio [data-prio-kind="${i.kind}"] .prio-list`);
+    const inside = ol && e.target.closest(".prio-group") === ol.parentElement;
+    const before = inside ? [...ol.children].find((li) => +li.dataset.pid !== i.id && e.clientY < li.getBoundingClientRect().top + li.offsetHeight / 2) : null;
+    return { i, ol, before: before || null };
+  }
+
+  function clearPrioMarks() {
+    $(".idea-prio")?.classList.remove("over");
+    $$("#ideaPrio .drop-before, #ideaPrio .drop-end").forEach((x) => x.classList.remove("drop-before", "drop-end"));
+  }
+
+  // the card's place in its priority list, so the grid and the sidebar agree at a glance
+  const prioPill = (i) => {
+    if (!(i.priority > 0)) return "";
+    const n = prioList(i.kind).findIndex((x) => x.id === i.id) + 1;
+    return `<span class="pill prio-pill" title="#${n} on the ${KIND_TABS[i.kind].toLowerCase()} priority list">#${n}</span>`;
+  };
 
   function cardHTML(i) {
     if (isBlog(i)) return blogCardHTML(i);
@@ -108,6 +170,7 @@
       <div class="ic-head">
         <span class="pill kind-${i.kind}">${KINDS[i.kind]}</span>
         <span class="pill status-${i.status}">${statusLabel(i)}</span>
+        ${prioPill(i)}
         <span class="spacer"></span>
         <button class="star-btn ${i.pinned ? "on" : ""}" data-iact="pin" title="${i.pinned ? "Unpin" : "Pin to top"}" aria-label="Pin">${i.pinned ? "★" : "☆"}</button>
       </div>
@@ -133,6 +196,7 @@
       <div class="ic-head">
         <span class="pill kind-blog">${KINDS.blog}</span>
         <span class="pill status-${i.status}">${statusLabel(i)}</span>
+        ${prioPill(i)}
         <span class="spacer"></span>
         <button class="star-btn ${i.pinned ? "on" : ""}" data-iact="pin" title="${i.pinned ? "Unpin" : "Pin to top"}" aria-label="Pin">${i.pinned ? "★" : "☆"}</button>
       </div>
@@ -585,9 +649,10 @@
       if (!card) return;
       e.dataTransfer.setData("text/x-idea", card.dataset.iid);
       e.dataTransfer.effectAllowed = "move";
+      dragId = +card.dataset.iid;
       card.classList.add("dragging");
     });
-    board.addEventListener("dragend", (e) => e.target.closest(".idea-card")?.classList.remove("dragging"));
+    board.addEventListener("dragend", (e) => { e.target.closest(".idea-card")?.classList.remove("dragging"); dragId = null; clearPrioMarks(); });
     board.addEventListener("dragover", (e) => {
       const col = e.target.closest("[data-drop-status]");
       if (!col || ![...e.dataTransfer.types].includes("text/x-idea")) return;
@@ -604,6 +669,49 @@
       e.preventDefault();
       const i = I.ideas.find((x) => x.id === id);
       if (i && i.status !== col.dataset.dropStatus) await patch(id, { status: col.dataset.dropStatus });
+    });
+
+    // the priority sidebar: drop cards in, drag its rows to reorder
+    const prio = $(".idea-prio");
+    prio.addEventListener("click", (e) => {
+      const li = e.target.closest(".prio-item");
+      if (!li) return;
+      const id = +li.dataset.pid, i = I.ideas.find((x) => x.id === id);
+      if (!i) return;
+      if (e.target.closest("[data-prio-rm]")) return setPriority(i.kind, prioList(i.kind).map((x) => x.id).filter((x) => x !== id));
+      I.open(id);
+    });
+    prio.addEventListener("dragstart", (e) => {
+      const li = e.target.closest(".prio-item");
+      if (!li) return;
+      e.dataTransfer.setData("text/x-idea", li.dataset.pid);
+      e.dataTransfer.effectAllowed = "move";
+      dragId = +li.dataset.pid;
+      li.classList.add("dragging");
+    });
+    prio.addEventListener("dragend", (e) => { e.target.closest(".prio-item")?.classList.remove("dragging"); dragId = null; clearPrioMarks(); });
+    prio.addEventListener("dragover", (e) => {
+      if (dragId === null || ![...e.dataTransfer.types].includes("text/x-idea")) return;
+      const t = prioTarget(e);
+      if (!t) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      clearPrioMarks();
+      prio.classList.add("over");
+      if (t.before) t.before.classList.add("drop-before");
+      else t.ol?.classList.add("drop-end");
+    });
+    prio.addEventListener("dragleave", (e) => { if (!prio.contains(e.relatedTarget)) clearPrioMarks(); });
+    prio.addEventListener("drop", (e) => {
+      const t = dragId !== null && prioTarget(e);
+      clearPrioMarks();
+      if (!t) return;
+      e.preventDefault();
+      const ids = prioList(t.i.kind).map((x) => x.id).filter((x) => x !== t.i.id);
+      const at = t.before ? ids.indexOf(+t.before.dataset.pid) : -1;
+      ids.splice(at < 0 ? ids.length : at, 0, t.i.id);
+      dragId = null;
+      setPriority(t.i.kind, ids);
     });
 
     const drawer = $("#drawer");
